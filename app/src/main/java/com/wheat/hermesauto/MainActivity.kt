@@ -60,6 +60,12 @@ class MainActivity : ComponentActivity() {
         val initial = settings.load()
         val initialVoice = settings.loadTtsVoice()
 
+        // Keeps the newest conversation pinned for older cars' Messages hub,
+        // even when the receiver never binds the template app.
+        if (initial != null) {
+            com.wheat.hermesauto.car.CarRuntimeHolder.ensure(applicationContext).refresh()
+        }
+
         setContent {
             MaterialTheme {
                 var voiceNames by androidx.compose.runtime.remember {

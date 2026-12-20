@@ -76,6 +76,44 @@ class NotificationCenter(private val context: Context) {
         manager.notify(sessionId.hashCode(), notification)
     }
 
+    /** Posts a conversation notification (the Messages-hub surface for older
+     *  receivers): history as-is, never duplicating the last message. */
+    fun pinConversation(row: com.wheat.hermesauto.car.SessionRow, latestText: String) {
+        ensureChannel()
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+
+        val hermes = Person.Builder().setName("Hermes").setKey("hermes").build()
+        val self = Person.Builder().setName("Me").setKey("self").build()
+        val now = System.currentTimeMillis()
+
+        val style = NotificationCompat.MessagingStyle(self)
+        PinSelection.history(row, latestText).forEach { message ->
+            style.addMessage(
+                NotificationCompat.MessagingStyle.Message(
+                    message.body,
+                    message.receivedAtMs.takeIf { it > 0 } ?: now,
+                    if (message.role == MessageRole.USER) self else hermes,
+                ),
+            )
+        }
+
+        val sessionId = row.summary.id
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(row.summary.title)
+            .setStyle(style)
+            .setWhen(now)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setAutoCancel(false)
+            .setOngoing(true)
+            .addAction(markReadAction(sessionId))
+            .addAction(replyAction(sessionId))
+            .extend(NotificationCompat.CarExtender())
+            .build()
+
+        manager.notify(sessionId.hashCode(), notification)
+    }
+
     /** Clears the conversation's notification (mark-read / conversation opened). */
     fun cancel(sessionId: String) {
         manager.cancel(sessionId.hashCode())
