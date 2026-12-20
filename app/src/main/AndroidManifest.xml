@@ -22,10 +22,12 @@
             </intent-filter>
         </activity>
 
-        <!-- Android Auto: templated messaging (ConversationItem requires Car API 7). -->
+        <!-- Android Auto: the service renders plain templates on old receivers
+             and templated-messaging ConversationItems when the host reports
+             Car API 7+ (guarded at runtime). -->
         <meta-data
             android:name="androidx.car.app.minCarApiLevel"
-            android:value="7" />
+            android:value="1" />
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

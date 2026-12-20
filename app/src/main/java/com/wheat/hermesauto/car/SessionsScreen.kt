@@ -92,14 +92,41 @@ class SessionsScreen(
         .build()
 
     private fun buildSessionsTemplate(state: CarUiState.Ready): Template {
+        if (carContext.carAppApiLevel >= CAR_API_MESSAGING) {
+            // Modern receivers: templated messaging conversations.
+            val listBuilder = ItemList.Builder()
+            state.rows.forEach { row ->
+                listBuilder.addItem(buildConversation(row))
+            }
+            return ListTemplate.Builder()
+                .setHeader(header(withCompose = true))
+                .setSingleList(listBuilder.build())
+                .build()
+        }
+
+        // Old receivers (Car API < 7): plain rows, tap for the transcript.
+        // Voice replies on these flow through the car's Messages app.
         val listBuilder = ItemList.Builder()
         state.rows.forEach { row ->
-            listBuilder.addItem(buildConversation(row))
+            listBuilder.addItem(
+                androidx.car.app.model.Row.Builder()
+                    .setTitle(row.summary.title)
+                    .setText(row.summary.preview ?: "No preview")
+                    .setOnClickListener {
+                        screenManager.push(ConversationDetailScreen(carContext, row))
+                    }
+                    .build(),
+            )
         }
         return ListTemplate.Builder()
             .setHeader(header(withCompose = true))
             .setSingleList(listBuilder.build())
             .build()
+    }
+
+    private companion object {
+        const val MAX_MESSAGES = 3
+        const val CAR_API_MESSAGING = 7
     }
 
     private fun buildConversation(row: SessionRow): ConversationItem {
@@ -157,9 +184,5 @@ class SessionsScreen(
             runtime.submit(sessionId, replyText)
             CarToast.makeText(carContext, "Hermes is working…", CarToast.LENGTH_SHORT).show()
         }
-    }
-
-    private companion object {
-        const val MAX_MESSAGES = 3
     }
 }
