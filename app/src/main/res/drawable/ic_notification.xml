@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <!-- Small notification glyph: simplified winged H -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8,4 L10.5,4 L10.5,10.5 L13.5,10.5 L13.5,4 L16,4 L16,20 L13.5,20 L13.5,13.5 L10.5,13.5 L10.5,20 L8,20 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M3,8 C5,6.5 7.5,6.5 9.5,8 C7.5,7.2 5,7.2 3,8 Z
+            M3,11 C6,9 8.5,9 10.5,11 C8.5,10.2 6,10.2 3,11 Z
+            M21,8 C19,6.5 16.5,6.5 14.5,8 C16.5,7.2 19,7.2 21,8 Z
+            M21,11 C18,9 15.5,9 13.5,11 C15.5,10.2 18,10.2 21,11 Z" />
+</vector>

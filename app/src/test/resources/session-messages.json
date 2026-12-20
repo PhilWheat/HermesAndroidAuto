@@ -1,0 +1,99 @@
+{
+  "session_id": "local-42730cc7228c660a53ae9316ac07576bf75d955779824af7624e65b7fe6b0141",
+  "profile": "default",
+  "messages": [
+    {
+      "id": 76215,
+      "role": "user",
+      "content": "What's the weather forecast for tomorrow?",
+      "tool_call_id": null,
+      "tool_calls": null,
+      "tool_name": null,
+      "timestamp": 1797703661.924965,
+      "compacted": 0,
+      "active": 1,
+      "finish_reason": null
+    },
+    {
+      "id": 76216,
+      "role": "assistant",
+      "content": "",
+      "tool_call_id": null,
+      "tool_calls": [
+        {
+          "id": "call_kmwl226490cr1fg1yupa",
+          "type": "function",
+          "function": {
+            "name": "web_search",
+            "arguments": "{\"query\":\"weather forecast tomorrow\"}"
+          }
+        }
+      ],
+      "tool_name": null,
+      "timestamp": 1797703697.3697891,
+      "compacted": 0,
+      "active": 1,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "id": 76217,
+      "role": "tool",
+      "content": "Search results: partly cloudy, high of 22",
+      "tool_call_id": "call_kmwl226490cr1fg1yupa",
+      "tool_calls": null,
+      "tool_name": "web_search",
+      "timestamp": 1797703705.1,
+      "compacted": 0,
+      "active": 1,
+      "finish_reason": null
+    },
+    {
+      "id": 76220,
+      "role": "assistant",
+      "content": "Tomorrow looks partly cloudy with a high of 22 degrees.",
+      "tool_call_id": null,
+      "tool_calls": null,
+      "tool_name": null,
+      "timestamp": 1797703800.5,
+      "compacted": 0,
+      "active": 1,
+      "finish_reason": "stop"
+    },
+    {
+      "id": 76226,
+      "role": "user",
+      "content": "Look at this [image] picture",
+      "tool_call_id": null,
+      "tool_calls": null,
+      "tool_name": null,
+      "timestamp": 1797703757.5565,
+      "compacted": 0,
+      "active": 1,
+      "finish_reason": null
+    },
+    {
+      "id": 76231,
+      "role": "user",
+      "content": "A compacted old row that should not appear",
+      "tool_call_id": null,
+      "tool_calls": null,
+      "tool_name": null,
+      "timestamp": 1797600000.0,
+      "compacted": 1,
+      "active": 0,
+      "finish_reason": null
+    },
+    {
+      "id": 76270,
+      "role": "assistant",
+      "content": "That looks like a hiking trail — the ridge line matches the route we discussed.",
+      "tool_call_id": null,
+      "tool_calls": null,
+      "tool_name": null,
+      "timestamp": 1797706100.2,
+      "compacted": 0,
+      "active": 1,
+      "finish_reason": "stop"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+# Gradle
+.gradle/
+build/
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing
+*.jks
+*.keystore
+
+# Logs / OS
+*.log
+.DS_Store
+
+# Superpowers SDD workspaces (per-plan scratch, self-ignoring anyway)
+.superpowers/sdd/

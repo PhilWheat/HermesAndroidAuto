@@ -1,0 +1,9 @@
+{
+  "version": "1.0.7",
+  "gateway_running": true,
+  "gateway_state": "running",
+  "overall": "ok",
+  "profiles": ["default", "alpha", "beta"],
+  "auth_required": true,
+  "auth_providers": ["basic"]
+}

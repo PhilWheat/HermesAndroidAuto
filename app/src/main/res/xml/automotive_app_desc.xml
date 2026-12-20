@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<automotiveApp>
+    <!-- Templated messaging: ConversationItem screens + the notification-powered companion. -->
+    <uses name="notification" />
+    <uses name="template" />
+</automotiveApp>
