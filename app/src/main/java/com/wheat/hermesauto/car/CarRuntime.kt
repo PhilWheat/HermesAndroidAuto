@@ -1,6 +1,7 @@
 package com.wheat.hermesauto.car
 
 import android.content.Context
+import android.util.Log
 import com.wheat.hermesauto.gateway.HermesSocket
 import com.wheat.hermesauto.hermes.HermesClient
 import com.wheat.hermesauto.hermes.SessionFilter
@@ -21,6 +22,10 @@ import java.util.concurrent.Executors
  * invoked from those threads and must be marshaled by the caller.
  */
 class CarRuntime(context: Context) {
+
+    private companion object {
+        const val TAG = "HermesAuto"
+    }
 
     private val appContext: Context = context.applicationContext
 
@@ -69,6 +74,7 @@ class CarRuntime(context: Context) {
 
         val config = settings.load()
         if (config == null) {
+            Log.i(TAG, "start: no config saved yet")
             setState(
                 CarStateReducer.onLoadFailed(
                     "Open Hermes Auto on your phone to set the gateway address and sign in.",
@@ -79,15 +85,20 @@ class CarRuntime(context: Context) {
 
         executor.execute {
             try {
+                Log.i(TAG, "start: fetching sessions")
                 val hermes = clientFor(config)
-                setState(CarStateReducer.onSessionsLoaded(fetchRows(hermes, config)))
+                val rows = fetchRows(hermes, config)
+                Log.i(TAG, "start: fetched ${rows.size} rows")
+                setState(CarStateReducer.onSessionsLoaded(rows))
 
                 // Each car connection owns one socket; drop any survivor.
                 socket?.close()
                 val ws = HermesSocket(hermes)
                 socket = ws
                 ws.connect()
+                Log.i(TAG, "start: websocket connecting")
             } catch (e: Exception) {
+                Log.i(TAG, "start: fetch failed: ${e.javaClass.simpleName}: ${e.message}")
                 setState(CarStateReducer.onLoadFailed(e.message ?: "Gateway unreachable."))
             }
         }
@@ -103,9 +114,11 @@ class CarRuntime(context: Context) {
                 socket = HermesSocket(hermes).also { it.connect() }
             }
             try {
-                setState(CarStateReducer.onSessionsLoaded(fetchRows(hermes, config)))
-            } catch (_: Exception) {
-                // A failed refresh keeps the list the driver already has.
+                val rows = fetchRows(hermes, config)
+                Log.i(TAG, "refresh: fetched ${rows.size} rows")
+                setState(CarStateReducer.onSessionsLoaded(rows))
+            } catch (e: Exception) {
+                Log.i(TAG, "refresh: failed (keeping current state): ${e.javaClass.simpleName}")
             }
         }
     }
@@ -229,12 +242,17 @@ class CarRuntime(context: Context) {
 /** Holds the one [CarRuntime] instance across car sessions and notifications. */
 object CarRuntimeHolder {
 
+    private const val TAG = "HermesAuto"
+
     @Volatile
     var runtime: CarRuntime? = null
         private set
 
     fun ensure(context: Context): CarRuntime =
         runtime ?: synchronized(this) {
-            runtime ?: CarRuntime(context.applicationContext).also { runtime = it }
+            runtime ?: CarRuntime(context.applicationContext).also {
+                Log.i(TAG, "runtime created")
+                runtime = it
+            }
         }
 }

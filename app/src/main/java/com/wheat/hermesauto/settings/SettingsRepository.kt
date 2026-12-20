@@ -40,12 +40,25 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.putString(KEY_TTS_VOICE, voiceName)
     }
 
+    /**
+     * Whether the newest conversation stays pinned as a notification so older
+     * cars (pre-templated-messaging receivers) can reach it from the
+     * Messages hub. Default on.
+     */
+    fun loadCarNotification(): Boolean =
+        store.getString(KEY_CAR_NOTIFICATION)?.toBooleanStrictOrNull() ?: true
+
+    fun saveCarNotification(enabled: Boolean) {
+        store.putString(KEY_CAR_NOTIFICATION, enabled.toString())
+    }
+
     companion object {
         const val KEY_BASE_URL = "hermes_base_url"
         const val KEY_USERNAME = "hermes_username"
         const val KEY_PASSWORD = "hermes_password"
         const val KEY_PROFILE = "hermes_profile"
         const val KEY_TTS_VOICE = "hermes_tts_voice"
+        const val KEY_CAR_NOTIFICATION = "hermes_car_notification"
         const val DEFAULT_PROFILE = "default"
 
         /**

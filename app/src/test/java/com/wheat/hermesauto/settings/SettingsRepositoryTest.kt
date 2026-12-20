@@ -97,4 +97,20 @@ class SettingsRepositoryTest {
         repo.saveTtsVoice(null)
         assertNull(repo.loadTtsVoice())
     }
+
+    @Test
+    fun `car notification is on by default and round-trips`() {
+        val store = MapKeyValueStore()
+        val repo = SettingsRepository(store)
+
+        // Default on: older cars reach the app only through the Messages hub,
+        // which needs a pinned conversation notification to show anything.
+        assertEquals(true, repo.loadCarNotification())
+
+        repo.saveCarNotification(false)
+        assertEquals(false, repo.loadCarNotification())
+
+        repo.saveCarNotification(true)
+        assertEquals(true, repo.loadCarNotification())
+    }
 }
