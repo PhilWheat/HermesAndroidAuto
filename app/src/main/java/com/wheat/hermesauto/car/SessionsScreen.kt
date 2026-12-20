@@ -111,7 +111,7 @@ class SessionsScreen(
             listBuilder.addItem(
                 androidx.car.app.model.Row.Builder()
                     .setTitle(row.summary.title)
-                    .setText(row.summary.preview ?: "No preview")
+                    .addText(row.summary.preview ?: "No preview")
                     .setOnClickListener {
                         screenManager.push(ConversationDetailScreen(carContext, row))
                     }
