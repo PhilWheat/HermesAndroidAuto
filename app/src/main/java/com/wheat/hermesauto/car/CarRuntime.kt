@@ -6,17 +6,17 @@ import com.wheat.hermesauto.gateway.HermesSocket
 import com.wheat.hermesauto.hermes.HermesClient
 import com.wheat.hermesauto.hermes.SessionFilter
 import com.wheat.hermesauto.hermes.SessionMessages
-import com.wheat.hermesauto.notifications.NotificationCenter
 import com.wheat.hermesauto.settings.SettingsRepository
 import com.wheat.hermesauto.settings.SettingsStoreFactory
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Process-wide glue between the Hermes gateway and the head-unit screens:
+ * Process-wide glue between the Hermes gateway and the car media surface:
  * loads settings, fetches the last five interactive sessions with their
  * recent transcripts, keeps the gateway WebSocket warm, and folds submit /
- * completion events into [CarUiState] via [CarStateReducer].
+ * completion events into [CarUiState] via [CarStateReducer]. [HermesMediaService]
+ * mirrors this state onto Android Auto's player card and browse tree.
  *
  * All transitions run on [executor] or OkHttp threads; [onStateChange] is
  * invoked from those threads and must be marshaled by the caller.
@@ -35,7 +35,7 @@ class CarRuntime(context: Context) {
     @Volatile
     private var onStateChange: (() -> Unit)? = null
 
-    /** True after stop(): late socket events must not touch screens or post notifications. */
+    /** True after stop(): late socket events must not touch the car surface. */
     @Volatile
     private var stopped = false
 
@@ -49,12 +49,14 @@ class CarRuntime(context: Context) {
         SettingsStoreFactory.create(context),
     )
 
-    private val notifications by lazy { NotificationCenter(appContext) }
-
     // Constructed eagerly so the platform TTS engine is warm long before the
     // first reply arrives (init is asynchronous). The spoken voice comes from
     // settings; null means the system default.
     private val speaker = CarSpeaker(appContext) { settings.loadTtsVoice() }
+
+    /** The session dictation and search target; set when a session is opened or created. */
+    @Volatile
+    private var focusedSessionId: String? = null
 
     @Volatile
     private var socket: HermesSocket? = null
@@ -104,25 +106,6 @@ class CarRuntime(context: Context) {
         }
     }
 
-    /** Re-fetches sessions on screen resume; keeps the current state on failure. */
-    fun refresh() {
-        val config = settings.load() ?: return
-        executor.execute {
-            val hermes = clientFor(config)
-            // clientFor may have closed the socket (config changed): redial.
-            if (socket == null) {
-                socket = HermesSocket(hermes).also { it.connect() }
-            }
-            try {
-                val rows = fetchRows(hermes, config)
-                Log.i(TAG, "refresh: fetched ${rows.size} rows")
-                setState(CarStateReducer.onSessionsLoaded(rows))
-            } catch (e: Exception) {
-                Log.i(TAG, "refresh: failed (keeping current state): ${e.javaClass.simpleName}")
-            }
-        }
-    }
-
     /**
      * The client for [config]: rebuilt when the user changed the gateway
      * address, credentials, or profile on the phone (the old client — and
@@ -152,9 +135,47 @@ class CarRuntime(context: Context) {
         }
     }
 
-    /** Submits the user's spoken reply; [onSubmitted] fires once accepted for a toast. */
-    fun submit(sessionId: String, text: String, onSubmitted: () -> Unit = {}) {
-        onSubmitted()
+    /** The session dictation and search target (set when a session is opened or created). */
+    fun focusSession(sessionId: String) {
+        focusedSessionId = sessionId
+    }
+
+    /** The focused session row, or the newest one when nothing was opened. */
+    fun focusedRow(): SessionRow? {
+        val rows = (state as? CarUiState.Ready)?.rows ?: return null
+        val focused = focusedSessionId
+        if (focused != null) {
+            rows.firstOrNull { it.summary.id == focused }?.let { return it }
+        }
+        return rows.firstOrNull()
+    }
+
+    /**
+     * Submits one spoken or typed turn. Targets the focused session, else the
+     * newest; with no sessions at all, creates one first so the very first
+     * drive needs no setup. The reply is always spoken back by [CarSpeaker].
+     */
+    fun submit(text: String) {
+        val target = focusedRow()?.summary?.id
+        if (target != null) {
+            submitTo(target, text)
+            return
+        }
+        executor.execute {
+            socket?.createSession(
+                onCreated = { sessionId ->
+                    focusedSessionId = sessionId
+                    addCreatedRow(sessionId)
+                    submitTo(sessionId, text)
+                },
+                onError = { message ->
+                    setState(CarStateReducer.onLoadFailed(message))
+                },
+            ) ?: setState(CarStateReducer.onLoadFailed("Not connected to the Hermes gateway."))
+        }
+    }
+
+    private fun submitTo(sessionId: String, text: String) {
         executor.execute {
             setState(CarStateReducer.onSubmit(currentState(), sessionId, text))
             socket?.submit(
@@ -162,55 +183,54 @@ class CarRuntime(context: Context) {
                 text,
                 onComplete = { reply ->
                     executor.execute {
-                        val newState = CarStateReducer.onComplete(
-                            currentState(),
-                            sessionId,
-                            reply.text,
-                            reply.failed,
+                        setState(
+                            CarStateReducer.onComplete(
+                                currentState(),
+                                sessionId,
+                                reply.text,
+                                reply.failed,
+                            ),
                         )
-                        setState(newState)
-                        maybeNotify(newState, sessionId, reply.text)
+                        maybeSpeak(reply.text)
                     }
                 },
             )
         }
     }
 
-    fun markRead(sessionId: String) {
-        executor.execute {
-            setState(CarStateReducer.onMarkRead(currentState(), sessionId))
-            notifications.cancel(sessionId)
-        }
-    }
-
-    /** Creates a new conversation; it appears on top, the oldest row rolls off. */
+    /** Creates a new conversation; it appears on top, the oldest row rolls off, and it becomes the focus. */
     fun createSession(onCreated: () -> Unit = {}, onFailed: () -> Unit = {}) {
         executor.execute {
             socket?.createSession(
                 onCreated = { sessionId ->
-                    val now = System.currentTimeMillis()
-                    val row = SessionRow(
-                        summary = com.wheat.hermesauto.hermes.SessionSummary(
-                            id = sessionId,
-                            title = "New conversation",
-                            preview = null,
-                            lastActiveMs = now,
-                            unread = true,
-                            pinned = false,
-                            model = null,
-                            source = "local",
-                            archived = false,
-                            hidden = false,
-                            profile = settings.load()?.profileName ?: "default",
-                        ),
-                        messages = emptyList(),
-                    )
-                    setState(CarStateReducer.onSessionCreated(currentState(), row))
+                    focusedSessionId = sessionId
+                    addCreatedRow(sessionId)
                     onCreated()
                 },
                 onError = { onFailed() },
             ) ?: onFailed()
         }
+    }
+
+    private fun addCreatedRow(sessionId: String) {
+        val now = System.currentTimeMillis()
+        val row = SessionRow(
+            summary = com.wheat.hermesauto.hermes.SessionSummary(
+                id = sessionId,
+                title = "New conversation",
+                preview = null,
+                lastActiveMs = now,
+                unread = true,
+                pinned = false,
+                model = null,
+                source = "local",
+                archived = false,
+                hidden = false,
+                profile = settings.load()?.profileName ?: "default",
+            ),
+            messages = emptyList(),
+        )
+        setState(CarStateReducer.onSessionCreated(currentState(), row))
     }
 
     fun stop() {
@@ -227,19 +247,15 @@ class CarRuntime(context: Context) {
         onStateChange?.invoke()
     }
 
-    private fun maybeNotify(state: CarUiState, sessionId: String, replyText: String) {
+    private fun maybeSpeak(replyText: String) {
         if (stopped) return
-        val row = (state as? CarUiState.Ready)?.rows?.firstOrNull { it.summary.id == sessionId }
-            ?: return
         // The driver asked a question out loud — always read the answer back.
         // (AA's own notification readout proved unreliable; this is ours.)
         runCatching { speaker.speak(replyText) }
-        // The notification companion carries the reply to every other surface.
-        runCatching { notifications.postReply(row, replyText) }
     }
 }
 
-/** Holds the one [CarRuntime] instance across car sessions and notifications. */
+/** Holds the one [CarRuntime] instance across car connections. */
 object CarRuntimeHolder {
 
     private const val TAG = "HermesAuto"

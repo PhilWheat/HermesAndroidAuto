@@ -18,8 +18,9 @@ android {
         applicationId = "com.wheat.hermesauto"
         minSdk = 34
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -43,10 +44,6 @@ android {
 }
 
 dependencies {
-    // Android Auto templated messaging (ConversationItem, CarAppService)
-    implementation("androidx.car.app:app:1.8.0")
-    implementation("androidx.car.app:app-projected:1.8.0")
-
     implementation("androidx.core:core-ktx:1.20.0")
 
     // Phone settings UI
@@ -64,4 +61,8 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver3:5.5.1")
+
+    // On-device probe for the car dictation failure (see DictationProbeTest).
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("junit:junit:4.13.2")
 }

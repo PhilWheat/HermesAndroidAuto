@@ -1,17 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Dictation uses the phone's microphone: the car's mic is only routed
+         to the head unit's own assistant, never to third-party apps. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- The Hermes gateway Webapp serves plain HTTP. Every address this app
          talks to is user-configured tailnet/LAN traffic already encrypted by
          WireGuard, so cleartext HTTP to those hosts is intentional. -->
+    <!-- Android 11+ package visibility: without this, the system's speech
+         recognition service (com.google.android.as on Pixel) is invisible to
+         the app — AppsFilter blocks the bind and dictation fails instantly. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:usesCleartextTraffic="true"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.HermesAuto">
+
+        <!-- Declares the media capability to Android Auto (required for media
+             apps; the file lists <uses name="media"/>). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="androidx.car.app.TintableAttributionIcon"
+            android:resource="@drawable/ic_notification" />
 
         <activity
             android:name=".MainActivity"
@@ -22,44 +46,19 @@
             </intent-filter>
         </activity>
 
-        <!-- Android Auto: the service renders plain templates on old receivers
-             and templated-messaging ConversationItems when the host reports
-             Car API 7+ (guarded at runtime). -->
-        <meta-data
-            android:name="androidx.car.app.minCarApiLevel"
-            android:value="1" />
-        <meta-data
-            android:name="com.google.android.gms.car.application"
-            android:resource="@xml/automotive_app_desc" />
-
-        <!-- IOT category: plain template apps in this category render on old
-             receivers (the MESSAGING category is gated to templated-messaging
-             support this vehicle's receiver lacks). Runtime level checks pick
-             the rich ConversationItem surface where the host supports it. -->
+        <!-- "Hermes Auto" in Android Auto's media section — the Snipd
+             mechanism. Sideloaded MEDIA apps are accepted with Android
+             Auto's "Unknown sources" developer setting; Car App Library
+             template apps are not (they require Google Play distribution,
+             which a personal app never uses). -->
         <service
-            android:name=".car.HermesCarAppService"
+            android:name=".car.HermesMediaService"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/app_name"
+            tools:ignore="ExportedService">
             <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
-
-        <!-- Keeps the app visible in Android Auto 13+ launchers once notification
-             access is granted on the phone. -->
-        <service
-            android:name=".notifications.HermesNotificationListener"
-            android:exported="true"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-
-        <!-- Voice replies and mark-read from messaging notifications. -->
-        <receiver
-            android:name=".notifications.HermesReplyReceiver"
-            android:exported="false" />
     </application>
 </manifest>

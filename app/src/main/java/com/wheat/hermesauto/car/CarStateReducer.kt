@@ -63,15 +63,6 @@ object CarStateReducer {
             )
         }
 
-    fun onMarkRead(state: CarUiState, sessionId: String): CarUiState =
-        updateRow(state, sessionId) { row ->
-            row.copy(
-                messages = row.messages.mapIndexed { index, message ->
-                    if (index == row.messages.lastIndex) message.copy(isRead = true) else message
-                },
-            )
-        }
-
     /** A newly created conversation: shown at the top, oldest row rolls off. */
     fun onSessionCreated(state: CarUiState, newRow: SessionRow): CarUiState =
         when (state) {

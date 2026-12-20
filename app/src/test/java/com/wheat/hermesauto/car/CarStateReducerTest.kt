@@ -85,15 +85,6 @@ class CarStateReducerTest {
     }
 
     @Test
-    fun `mark read flips the last message read flag`() {
-        val state = CarStateReducer.onComplete(ready, "s1", "A reply.", failed = false) as CarUiState.Ready
-
-        val marked = CarStateReducer.onMarkRead(state, "s1") as CarUiState.Ready
-
-        assertTrue(marked.rows.first { it.summary.id == "s1" }.messages.last().isRead)
-    }
-
-    @Test
     fun `events for unknown sessions are ignored without corrupting state`() {
         val state = CarStateReducer.onSubmit(ready, "nope", "text")
         assertEquals(ready, state)

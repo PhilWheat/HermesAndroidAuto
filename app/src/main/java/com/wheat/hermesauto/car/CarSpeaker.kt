@@ -11,9 +11,8 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Speaks Hermes replies through the car's voice-assistant audio channel
- * (on-device TextToSpeech, ducking whatever else plays). The notification
- * companion covers the not-in-app case; this covers the in-app case, where
- * Android Auto does not relay notifications.
+ * (on-device TextToSpeech, ducking whatever else plays). Android Auto routes
+ * this to the car's speakers while the phone is projecting.
  *
  * [preferredVoice] is consulted once the engine initializes: the saved
  * voice name from settings, or null for the system default.

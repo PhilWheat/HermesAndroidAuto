@@ -4,29 +4,59 @@ A personal **Android Auto** app that brings a self-hosted
 [Hermes](https://hermesagent.com) agent into the car — over your existing
 Tailscale connection, with nothing routed through any third-party service.
 
-On the head unit you get your **five most recent conversations** for the
-configured profile, as native Android Auto messaging conversations:
+The car side is a **media app** — a framework `MediaBrowserService` +
+`MediaSession`, the same mechanism Snipd and other voice apps use — which is
+the only shape Android Auto accepts for sideloaded apps on real head units.
+That gives you:
 
-- **Tap a conversation, hit Reply, and speak.** Android Auto's own voice
-  recognition (on-device on modern Pixels) transcribes from the car mic; the
-  text is submitted to that exact Hermes session.
-- **"Hermes is working…"** marks the turn while the agent runs, and the reply
-  appears in the conversation — **and is spoken aloud** by the app through the
-  car's voice channel, using the phone's local text-to-speech engine.
-- **The compose button** (header, top right) starts a brand-new conversation:
-  it appears at the top of the list and the least-recently-used one rolls off.
-- **A messaging notification** also carries each reply, with voice-reply and
-  mark-read actions, for when you're in another app on the head unit.
+- **Your five most recent sessions** for the configured profile as browse
+  rows, plus **Talk to Hermes** and **New session** rows.
+- **Tap Talk, speak, done.** The phone's microphone listens (the platform's
+  speech recognition, on-device where the device offers it), the card shows
+  **Listening…** with your words as they arrive, and the text is submitted
+  to the focused session — the newest one, or whichever you opened.
+- **"Hermes is working…"** marks the turn on the player card and shows the
+  question; the reply is **spoken aloud** through the car's assistant voice
+  channel using the phone's on-device text-to-speech, and lands in the
+  session's transcript.
+- **Open a session row** to read its transcript; opening a session makes it
+  the dictation target.
+- **New session** creates a fresh conversation and focuses it; the
+  least-recently-used one rolls off the list.
+- **Steering-wheel play/pause** (on cars that have it) toggles talk/cancel;
+  Android Auto's own voice search and the drive keyboard deliver text
+  straight into the focused session.
 
 The phone app is configuration-only: gateway address, credentials, profile,
-and the spoken-reply voice. Everything conversational lives on the car screen.
+the spoken-reply voice, and the microphone permission. Everything
+conversational lives on the car screen.
 
 ```
-car mic ──Android Auto host ASR──▶ transcribed text
+phone mic ──SpeechRecognizer (on-device STT where available)──▶ text
    ──WS: session.resume + prompt.submit──▶ Hermes gateway ──▶ your session
-   ◀── message.complete ── conversation update + spoken reply (on-device TTS)
-                                  + MessagingStyle notification
+   ◀── message.complete ── spoken reply (on-device TTS) + transcript update
 ```
+
+## Why a media app
+
+Two hard-won facts shape the architecture:
+
+1. **Android Auto rejects sideloaded Car App Library apps on real head
+   units.** The *Unknown sources* toggle only admits sideloaded **media**
+   apps; the host's validator refuses template/messaging apps installed
+   outside the store (an `adb install`ed app presents
+   `installerPackageName=null`, which the template path rejects — confirmed
+   against the decompiled validator). The Desktop Head Unit skips that
+   check, which is why a template build can look perfect on DHU and never
+   appear in the car at all.
+2. **The car's microphone never reaches third-party apps.** It is routed
+   only to the head unit's own assistant (via Car App Library). Dictation
+   therefore uses the **phone's** microphone — exactly what Snipd does — and
+   Android Auto's voice-search text arrives through `onPlayFromSearch`.
+
+So the car surface is a framework media browser: the browse tree carries the
+rows, and the player card mirrors the state machine (idle → listening →
+working → error) with the question and status lines a driver can glance at.
 
 ## How it talks to Hermes
 
@@ -52,21 +82,26 @@ half-open connections while driving).
 
 ## Build
 
-Requirements: JDK 17+ (built with the Android Studio JBR 25), Android SDK with
-`platforms;android-37.2` and `build-tools;36.0.0`.
+Requirements: JDK 17+ (built with the Android Studio JBR), Android SDK with
+`platforms;android-37.2` and build-tools.
 
 ```powershell
-.\gradlew.bat :app:assembleDebug        # app\build\outputs\apk\debug\app-debug.apk
-.\gradlew.bat :app:testDebugUnitTest     # 60 JVM tests
+.\gradlew.bat :app:assembleDebug          # app\build\outputs\apk\debug\app-debug.apk
+.\gradlew.bat :app:testDebugUnitTest      # 57 JVM tests
 ```
 
-Toolchain: AGP 9.4.0 (built-in Kotlin), Kotlin 2.3.21, compileSdk 37.2,
-targetSdk 36, minSdk 34. Dependencies: androidx.car.app 1.8.0 (templated
-messaging), OkHttp 5.5.1, kotlinx-serialization, androidx.security-crypto.
+Toolchain: AGP 9.4.0 (built-in Kotlin), Kotlin 2.3.21, Gradle 9.6,
+compileSdk 37.2, targetSdk 36, minSdk 34. Dependencies: OkHttp 5.5.1,
+kotlinx-serialization, androidx.security-crypto, and Compose — the last one
+for the phone settings UI only. There is deliberately **no `androidx.car.app`**
+dependency: the car surface is framework media APIs (see above).
 
 The app intentionally declares `android:usesCleartextTraffic="true"`: the
 Hermes gateway Webapp serves plain HTTP, and every address it talks to is
-user-configured tailnet/LAN traffic already encrypted by WireGuard.
+user-configured tailnet/LAN traffic already encrypted by WireGuard. The
+manifest also declares `<queries>` for the speech-recognition services —
+without it, Android 11+ package visibility blocks the app from binding to
+the system's recognizer and dictation fails instantly.
 
 ## Set up on the phone
 
@@ -79,8 +114,8 @@ user-configured tailnet/LAN traffic already encrypted by WireGuard.
    - **Profile** — which agent profile's sessions to list.
 3. Tap **Test connection** — you should see *"Gateway running — profile 'x'
    available"*. Tap **Save**.
-4. Grant **notification access** to Hermes Auto (Settings → Notifications →
-   Special app access → Notification access).
+4. **Allow the microphone** when the app asks — dictation needs it. (The app
+   requests it on launch; you can re-grant it under App info → Permissions.)
 5. For sideloaded apps: in the Android Auto settings (on Android 14+ they live
    at *Settings → Connected devices → Connection preferences → Android
    Auto*), unlock developer mode (tap the *Version* row about ten times),
@@ -90,16 +125,17 @@ user-configured tailnet/LAN traffic already encrypted by WireGuard.
 
 ## Using it in the car
 
-- Open the **Hermes Auto app icon** in the car's app grid — not the
-  "Messages" hub. (If the icon is missing, enable it in the launcher's
-  customize-apps list.)
-- Tap a conversation → **Reply** → speak. The reply arrives back in the
-  conversation, spoken aloud, typically after the same processing delay you
-  see on the desktop.
-- **Compose** (top-right) → "New conversation" appears at the top, the oldest
-  row rolls off → tap it → say anything to begin.
-- In a new conversation the host may confirm once before the first reply;
-  every reply after that goes straight to voice capture.
+- Open the **Hermes Auto** icon in the car's app grid.
+- Tap **Talk to Hermes** → the card shows **Listening…** → speak. Your words
+  appear live; when you stop, the text goes to the focused session.
+- **Hermes is working…** shows the question being answered. The reply is
+  spoken aloud on the assistant voice channel (check its volume) and lands in
+  the session's transcript.
+- **New session** → a fresh conversation focuses at the top; the oldest row
+  rolls off. Tap it and talk to begin.
+- Dictation failures surface as a message on the idle card — never a crash:
+  "Didn't catch that" means nothing was heard, and the microphone message
+  means the permission needs re-granting.
 
 ### Choosing the spoken voice
 
@@ -119,6 +155,33 @@ same audio channel the car replies use.
    A car screen renders on the PC; mouse clicks drive it. Keep the phone
    unlocked while the head-unit server runs.
 
+> Caveat: the DHU does not enforce the real head unit's sideload
+> validation. Use it to iterate on the browse tree and card states — but a
+> real car remains the final judge of whether an app is accepted.
+
+## Diagnostics: the dictation probe
+
+`app/src/androidTest/java/com/wheat/hermesauto/DictationProbeTest.kt`
+exercises the whole dictation chain on a real phone — recognition-service
+package visibility, the microphone permission, recognizer creation and
+binding on the main thread — logging every step under the `HermesRepro`
+tag. The Gradle connected-test task can leave the device in a surprising
+state after a failure, so run the probe directly:
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb install -r app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk
+adb shell pm grant com.wheat.hermesauto android.permission.RECORD_AUDIO
+adb shell am instrument -w com.wheat.hermesauto.test/androidx.test.runner.AndroidJUnitRunner
+adb logcat -d -s HermesRepro HermesAuto
+```
+
+A healthy run logs the recognition services as visible,
+`RECORD_AUDIO granted: true`, `startListening returned normally`, and
+`onReadyForSpeech` within a few hundred milliseconds (a silent room then
+ends the probe with recognizer error 7, `ERROR_NO_MATCH` — expected).
+
 ## Privacy & security notes
 
 - **Credentials never leave the phone** except to your own gateway:
@@ -127,13 +190,15 @@ same audio channel the car replies use.
 - **Spoken replies are fully local**: the app's text-to-speech uses the
   phone's on-device engine; reply text is never sent anywhere but your
   gateway.
-- **Google relay, optional:** Android Auto's own spoken notification readout
-  is governed by its *Notifications with Assistant* setting, whose enabling
-  sends your message notifications to Google. The app does not depend on it —
-  turn it off if you want the strictest containment; you lose only Android
-  Auto's own relay of the notification, not the app's spoken replies.
-- **No logging**: the app writes no log lines — no credentials, cookies, or
-  tickets in logcat.
+- **Dictation** goes through the system's speech-recognition service —
+  on-device where the platform provides an on-device engine, otherwise the
+  system recognizer, which may use the network. That choice belongs to the
+  system's speech service, not to this app; the app itself transmits no
+  audio anywhere.
+- **Diagnostics stay on the phone**: logcat carries lifecycle state, row
+  counts, and recognizer error codes — never credentials, cookies, session
+  tickets, or conversation text. (Failure diagnostics can include the
+  gateway address you configured.)
 - Test fixtures in this repository are fully synthetic (fake hosts, fake
   credentials, fake conversations).
 
@@ -141,23 +206,29 @@ same audio channel the car replies use.
 
 | Symptom | Meaning / fix |
 |---|---|
-| "Gateway unreachable" on test | The gateway host or Tailscale is down — the message is accurate; check the host, then Tailscale on the phone. |
-| Reply accepted but nothing happens | Upgrade the app: versions before the `session.resume` fix had turns refused silently by the gateway (`resume required`). |
-| "No messages during this drive" | You opened Android Auto's *Messages* hub — that's the notification inbox, not the app. Open the Hermes Auto **app icon** in the app grid. |
-| App missing from the car launcher | Enable Unknown sources (see setup step 5) and add it via the launcher's customize-apps list. |
-| Notification shows on the phone but not the head unit | Android Auto's notification relay is host-dependent; the app's own spoken reply covers the in-app case regardless. |
+| "Gateway unreachable" on test | The gateway host or Tailscale is down — check the host, then Tailscale on the phone. |
+| "Didn't catch that — press Talk to try again" | The recognizer ran but heard nothing (or failed). Check the mic isn't blocked; the exact error code is in logcat under `HermesAuto`. |
+| "Open Hermes Auto on your phone and allow the microphone" | The RECORD_AUDIO permission was revoked — re-grant it (the app asks on launch). |
+| "The microphone is busy" | A previous dictation session still holds the recognizer — wait a moment, or reconnect Android Auto. |
+| App missing from the car launcher | Enable Unknown sources (setup step 5) and add it via the launcher's customize-apps list. |
+| App shows on the DHU but never in the car | The car's sideload validation rejected it — the media-app shape is the accepted one (see "Why a media app"). |
 | Preview button silent | It plays on the assistant audio channel — check the volume, and whether a projection session is routing audio elsewhere. |
 
 ## Repository layout
 
 ```
 app/src/main/java/com/wheat/hermesauto/
-  hermes/          REST client: login, sessions, transcripts, interactive filter
-  gateway/         JSON-RPC WebSocket client (ws-ticket dialing, session resume,
-                   reconnect backoff, disconnect settle)
-  car/             CarAppService, sessions screen, runtime, spoken replies
-  notifications/   MessagingStyle companion: voice reply + mark read
-  settings/        Encrypted settings store, connection tester, voice prefs
-app/src/test/      60 JVM tests (MockWebServer + a protocol-aware fake gateway)
-docs/plans/        The implementation plan this app was built from
+  MainActivity.kt    phone settings: gateway, credentials, profile, voice,
+                     microphone permission
+  hermes/            REST client: login, sessions, transcripts, interactive filter
+  gateway/           JSON-RPC WebSocket client (ws-ticket dialing, session resume,
+                     reconnect backoff, disconnect settle)
+  car/               HermesMediaService (browse tree + player card),
+                     DictationController (phone-mic dictation),
+                     MediaSurfaceState (pure phase mapping), CarRuntime,
+                     CarStateReducer, CarSpeaker (assistant-channel TTS)
+  settings/          Encrypted settings store, connection tester, voice prefs
+app/src/test/        57 JVM tests (MockWebServer + a protocol-aware fake gateway)
+app/src/androidTest/ DictationProbeTest: on-device dictation-chain diagnostic
+docs/plans/          The implementation plan this app was built from
 ```

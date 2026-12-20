@@ -1,4 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Hermes Auto</string>
+
+    <!-- Car browse tree -->
+    <string name="talk_title">Talk to Hermes</string>
+    <string name="talk_subtitle">Speak a request to your current session</string>
+    <string name="new_title">New session</string>
+    <string name="new_subtitle">Start a fresh Hermes conversation</string>
+    <string name="session_working">Hermes is working…</string>
+    <string name="session_open">Open transcript</string>
+    <string name="transcript_you">You</string>
+    <string name="transcript_hermes">Hermes</string>
+
+    <!-- Car player card -->
+    <string name="listening_title">Listening…</string>
+    <string name="listening_hint">Speak your request</string>
+    <string name="working_title">Hermes is working…</string>
+    <string name="working_hint">One moment</string>
+    <string name="loading_sessions">Loading sessions…</string>
+    <string name="idle_hint">Tap Talk to dictate</string>
+    <string name="media_play_again">Press play again to talk to Hermes</string>
+    <string name="create_failed">Could not create the session — is the gateway reachable?</string>
+
+    <!-- Dictation failures -->
+    <string name="mic_missing">Open Hermes Auto on your phone and allow the microphone.</string>
+    <string name="mic_busy">The microphone is busy — try again.</string>
+    <string name="dictation_fail">Didn\'t catch that — press Talk to try again.</string>
 </resources>

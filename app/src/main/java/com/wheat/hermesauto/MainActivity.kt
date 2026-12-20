@@ -50,12 +50,12 @@ class MainActivity : ComponentActivity() {
         SettingsRepository(SettingsStoreFactory.create(this))
     }
 
-    private val notificationPermissionLauncher =
+    private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestNotificationPermissionIfNeeded()
+        requestMicPermissionIfNeeded()
 
         // Older builds pinned the newest conversation as an ongoing
         // notification for the car Messages hub. That approach is gone;
@@ -217,13 +217,14 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun requestNotificationPermissionIfNeeded() {
+    /** Dictation needs the phone's microphone; ask once, on the settings screen. */
+    private fun requestMicPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val permission = Manifest.permission.POST_NOTIFICATIONS
+        val permission = Manifest.permission.RECORD_AUDIO
         val granted = ContextCompat.checkSelfPermission(this, permission) ==
             PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            notificationPermissionLauncher.launch(permission)
+            micPermissionLauncher.launch(permission)
         }
     }
 }
@@ -419,9 +420,10 @@ private fun SettingsScreen(
 
         Spacer(Modifier.height(8.dp))
         Text(
-            "For Android Auto: enable notification access for Hermes Auto " +
-                "on the phone once, and allow \"Unknown sources\" in the " +
-                "Android Auto developer settings if the app is sideloaded.",
+            "For Android Auto: Hermes Auto appears in the media section. If it " +
+                "does not, allow \"Unknown sources\" in the Android Auto " +
+                "developer settings (sideloaded media apps need it). Dictation " +
+                "uses your phone's microphone — allow it when Android asks.",
             style = MaterialTheme.typography.bodySmall,
         )
     }

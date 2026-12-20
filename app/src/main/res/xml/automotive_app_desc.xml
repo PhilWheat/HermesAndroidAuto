@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <automotiveApp>
-    <!-- Templated messaging: ConversationItem screens + the notification-powered companion. -->
-    <uses name="notification" />
-    <uses name="template" />
+    <!-- The car surface is a media app (MediaBrowserService + MediaSession),
+         not a Car App Library template: Android Auto accepts sideloaded
+         media apps with its "Unknown sources" developer setting, while
+         template apps require Google Play distribution. -->
+    <uses name="media" />
 </automotiveApp>
