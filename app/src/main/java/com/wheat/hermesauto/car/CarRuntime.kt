@@ -89,7 +89,6 @@ class CarRuntime(context: Context) {
                 val hermes = clientFor(config)
                 val rows = fetchRows(hermes, config)
                 Log.i(TAG, "start: fetched ${rows.size} rows")
-                maybePin(rows)
                 setState(CarStateReducer.onSessionsLoaded(rows))
 
                 // Each car connection owns one socket; drop any survivor.
@@ -117,7 +116,6 @@ class CarRuntime(context: Context) {
             try {
                 val rows = fetchRows(hermes, config)
                 Log.i(TAG, "refresh: fetched ${rows.size} rows")
-                maybePin(rows)
                 setState(CarStateReducer.onSessionsLoaded(rows))
             } catch (e: Exception) {
                 Log.i(TAG, "refresh: failed (keeping current state): ${e.javaClass.simpleName}")
@@ -152,14 +150,6 @@ class CarRuntime(context: Context) {
                 .getOrDefault(SessionMessages(summary.id, emptyList()))
             SessionRow(summary, transcript.messages)
         }
-    }
-
-    /** Pins the newest conversation so older cars' Messages hub has an entry. */
-    private fun maybePin(rows: List<SessionRow>) {
-        if (!settings.loadCarNotification()) return
-        val pin = com.wheat.hermesauto.notifications.PinSelection.from(rows) ?: return
-        Log.i(TAG, "pinning newest conversation ${pin.row.summary.id.take(20)}")
-        runCatching { notifications.pinConversation(pin.row, pin.latestText) }
     }
 
     /** Submits the user's spoken reply; [onSubmitted] fires once accepted for a toast. */

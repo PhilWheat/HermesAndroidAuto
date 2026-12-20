@@ -57,14 +57,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestNotificationPermissionIfNeeded()
 
+        // Older builds pinned the newest conversation as an ongoing
+        // notification for the car Messages hub. That approach is gone;
+        // clear anything it left behind so the phone isn't cluttered.
+        runCatching {
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            nm.activeNotifications
+                .filter { it.packageName == packageName }
+                .forEach { nm.cancel(it.tag, it.id) }
+        }
+
         val initial = settings.load()
         val initialVoice = settings.loadTtsVoice()
-
-        // Keeps the newest conversation pinned for older cars' Messages hub,
-        // even when the receiver never binds the template app.
-        if (initial != null) {
-            com.wheat.hermesauto.car.CarRuntimeHolder.ensure(applicationContext).refresh()
-        }
 
         setContent {
             MaterialTheme {
