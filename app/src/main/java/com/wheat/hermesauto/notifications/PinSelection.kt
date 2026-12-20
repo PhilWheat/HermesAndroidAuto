@@ -1,6 +1,7 @@
 package com.wheat.hermesauto.notifications
 
 import com.wheat.hermesauto.car.SessionRow
+import com.wheat.hermesauto.hermes.ChatMessage
 import com.wheat.hermesauto.hermes.MessageRole
 
 /** What to pin: the newest conversation and the text it surfaces in the hub. */

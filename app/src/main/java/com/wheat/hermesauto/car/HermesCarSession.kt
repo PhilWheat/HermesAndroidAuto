@@ -11,7 +11,7 @@ import androidx.lifecycle.LifecycleOwner
 class HermesCarSession(private val runtime: CarRuntime) : Session() {
 
     override fun onCreateScreen(intent: Intent): Screen {
-        Log.i(TAG, "session created; car api level=${carContext.carApiLevel}")
+        Log.i(TAG, "session created; car api level=${carContext.carAppApiLevel}")
         val screen = SessionsScreen(carContext, runtime)
         runtime.start(onStateChange = {
             carContext.mainExecutor.execute { screen.invalidate() }
